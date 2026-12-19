@@ -3,7 +3,7 @@
 How many years of income does it take to buy a home, how much of a paycheck does the mortgage eat, and how has that changed since 2015?
 This project compares **22 places**: six Gulf countries (UAE, Saudi Arabia, Qatar, Kuwait, Bahrain, Oman), six European countries (UK, Germany, France, Spain, Italy, Netherlands) and ten US states (California, New York, Texas, Florida, Ohio, Illinois, Washington, Massachusetts, Georgia, Arizona).
 
-**Try the interactive app:** open `docs/index.html` in a browser, or turn on GitHub Pages (Settings → Pages → branch `main`, folder `/docs`). Press play to watch the ranking change from 2015 to 2026, switch between years of income, mortgage share and years of rent, and click a place to see its history.
+**Try the interactive app: https://nahidatheory.github.io/housing-affordability/** (or open `docs/index.html` locally). Press play to watch the ranking change from 2015 to 2026, switch between years of income, mortgage share and years of rent, and click a place to see its history.
 
 ![Price-to-income ratio](charts/price_to_income.png)
 
