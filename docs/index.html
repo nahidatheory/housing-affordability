@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Housing affordability</title>
+<meta name="claude:search" content="An interactive chart of how many years of income it takes to buy a home in Gulf countries, European countries and US states from 2015 to 2026. Press play to watch ranked bars reorder year by year, switch between price-to-income, mortgage share and price-to-rent, and click a place to see its history. Clean white page with condensed headings and three group colours, like a newspaper data graphic.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;600&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<style>
+@property --w { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #191919);
+  --ink: light-dark(#191919, #efefef);
+  --ink2: light-dark(#666666, #9c9c9c);
+  --grid: light-dark(#e7e7e7, #303030);
+  --axis: light-dark(#c2c2c2, #474747);
+  --wash: light-dark(#f2f2f2, #242424);
+  --peer: light-dark(#c9c9c9, #4a4a4a);
+  --gulf: light-dark(#f47230, #e76624);
+  --europe: light-dark(#257de0, #338ced);
+  --us: light-dark(#00b894, #00a888);
+  --lw: 7.6rem;
+  --vr: 5rem;
+  --rh: 30px;
+}
+:root[data-theme=light] { color-scheme: light; }
+:root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-padding-top: 24px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: clip; }
+.band { padding-block: clamp(28px, 4vw, 56px); padding-inline: max(5vw, 16px); }
+.wrap { max-width: 1240px; margin-inline: auto; }
+h1, h2, .year, .big { font-family: "Sofia Sans Condensed", "Arial Narrow", system-ui, sans-serif; font-weight: 800; letter-spacing: -0.01em; }
+h1 { font-size: clamp(34px, 5.2vw, 56px); line-height: 1.02; margin: 0 0 14px; max-width: 18ch; }
+h2 { font-size: clamp(26px, 3vw, 36px); line-height: 1.05; margin: 0 0 8px; }
+p { margin: 0 0 10px; max-width: 68ch; }
+.lede { font-size: 17px; color: var(--ink2); }
+a { color: inherit; text-underline-offset: 3px; }
+header.band { padding-bottom: 12px; }
+
+/* controls */
+.controls { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; margin: 22px 0 6px; }
+.seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--axis); border-radius: 10px; padding: 3px; gap: 2px; margin: 0; }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 13px; border-radius: 7px; font-size: 15px; white-space: nowrap; color: var(--ink2); transition: background .2s, color .2s; }
+.seg input:checked + span { background: var(--ink); color: var(--bg); }
+.seg input:focus-visible + span { outline: 2px solid var(--europe); outline-offset: 2px; }
+.sw { width: 10px; height: 10px; border-radius: 2px; background: var(--c); flex: none; }
+.time { display: flex; align-items: center; gap: 12px; flex: 1 1 260px; }
+#play { font: 600 15px/1 inherit; font-family: inherit; min-height: 44px; min-width: 88px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--ink); color: var(--bg); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+#play:focus-visible, .row:focus-visible, th button:focus-visible { outline: 2px solid var(--europe); outline-offset: 2px; }
+#play svg { width: 12px; height: 12px; fill: currentColor; }
+#yr { flex: 1; height: 44px; accent-color: var(--ink); font-size: 16px; cursor: pointer; }
+#mdesc { color: var(--ink2); font-size: 15px; margin-top: 8px; }
+
+/* stage */
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 19rem); gap: 20px 48px; align-items: start; margin-top: 18px; }
+#bars { position: relative; transition: height .5s; }
+.row { position: absolute; top: 0; left: 0; right: 0; height: var(--rh); display: grid; grid-template-columns: var(--lw) minmax(0, 1fr); align-items: center; padding: 0 0 0 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: transform .75s cubic-bezier(.25, .8, .25, 1), --w .75s cubic-bezier(.25, .8, .25, 1), opacity .3s, background .15s; }
+.row:hover { background: var(--wash); }
+.row.sel { background: var(--wash); }
+.row.sel .nm { font-weight: 600; color: var(--ink); }
+.row.off { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .3s, visibility 0s .3s; }
+.row[data-g="Gulf"] { --c: var(--gulf); }
+.row[data-g="Europe"] { --c: var(--europe); }
+.row[data-g="US state"] { --c: var(--us); }
+.nm { font-size: 15px; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 10px; }
+.tr { position: relative; height: 100%; margin-right: var(--vr); display: flex; align-items: center; }
+.bar { height: 18px; width: var(--w); background: var(--c); border-radius: 0 4px 4px 0; }
+.v { position: absolute; left: calc(var(--w) + 8px); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.na .v { color: var(--ink2); font-style: italic; }
+.ref { position: absolute; top: -22px; bottom: 0; width: 0; border-left: 1.5px dashed var(--ink2); left: calc(var(--lw) + 8px + (100% - var(--lw) - 8px - var(--vr)) * var(--f, 0)); pointer-events: none; opacity: 0; transition: left .75s, opacity .3s; }
+.ref span { position: absolute; top: 0; left: 6px; font-size: 13px; color: var(--ink2); white-space: nowrap; }
+
+aside { position: sticky; top: 16px; }
+.year { font-size: clamp(88px, 13vw, 168px); line-height: .8; margin: 0 0 18px; font-variant-numeric: tabular-nums; }
+.pick h3 { font: 800 26px/1.05 "Sofia Sans Condensed", system-ui, sans-serif; margin: 0 0 4px; }
+.pick .grp { display: flex; align-items: center; gap: 7px; color: var(--ink2); font-size: 14px; margin-bottom: 12px; }
+.pick .big { font-size: 54px; line-height: 1; margin: 0; }
+.pick .lab { color: var(--ink2); font-size: 14px; margin-bottom: 12px; }
+.pick p { font-size: 15px; }
+.pick .cities { color: var(--ink2); font-size: 14px; }
+.hint { color: var(--ink2); font-size: 14px; border-top: 1px solid var(--grid); padding-top: 10px; margin-top: 14px; }
+
+/* history */
+#history { border-top: 1px solid var(--grid); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 14px; color: var(--ink2); margin: 10px 0 4px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.key { width: 18px; height: 0; border-top: 2px solid var(--c); }
+#line { width: 100%; display: block; overflow: visible; touch-action: pan-y; }
+#line text { font-size: 12px; fill: var(--ink2); font-variant-numeric: tabular-nums; }
+#line .endl { fill: var(--ink); font-size: 13px; font-weight: 600; }
+#hnote { color: var(--ink2); font-size: 14px; margin-top: 8px; }
+
+/* table */
+#tbl-band { background: var(--wash); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; background: var(--bg); border-radius: 10px; }
+th, td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+th { font-weight: 600; font-size: 14px; color: var(--ink2); vertical-align: bottom; }
+th button { font: inherit; color: inherit; background: none; border: 0; padding: 4px 0; cursor: pointer; text-align: inherit; min-height: 32px; }
+th[aria-sort] button { color: var(--ink); }
+td .sw { display: inline-block; margin-right: 7px; }
+td.na { color: var(--ink2); }
+tr:last-child td { border-bottom: 0; }
+
+footer { font-size: 15px; color: var(--ink2); }
+footer h2 { color: var(--ink); font-size: 26px; }
+footer ul { padding-left: 18px; max-width: 72ch; margin: 0 0 12px; }
+
+#tip { position: fixed; z-index: 9; pointer-events: none; background: var(--bg); color: var(--ink); border: 1px solid var(--axis); border-radius: 8px; padding: 9px 12px; font-size: 14px; line-height: 1.45; box-shadow: 0 4px 14px light-dark(rgba(0,0,0,.08), rgba(0,0,0,.4)); opacity: 0; transition: opacity .12s; max-width: 260px; }
+#tip b { font-size: 16px; }
+#tip .t { color: var(--ink2); }
+#tip .r { display: flex; align-items: center; gap: 8px; }
+#tip .r .key { width: 12px; }
+
+@media (max-width: 860px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  aside { position: static; order: -1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 20px; align-items: start; }
+  .year { font-size: 72px; margin: 0; }
+  .hint { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  :root { --lw: 6.4rem; --vr: 4.2rem; }
+  .year { font-size: 52px; }
+  .pick h3 { font-size: 22px; }
+  .pick .big { font-size: 36px; }
+  .pick .grp, .pick .lab { margin-bottom: 6px; }
+  .hint { display: none; }
+  table { font-size: 13px; }
+  .stack thead { display: none; }
+  .stack tr { display: grid; padding: 10px 12px; border-bottom: 1px solid var(--grid); }
+  .stack td { display: flow-root; border: 0; padding: 3px 0; padding-inline-start: 9em; text-align: start; }
+  .stack td::before { content: attr(data-l); float: inline-start; width: 8.5em; margin-inline-start: -9em; color: var(--ink2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band"><div class="wrap">
+  <h1>Six of the seven hardest places to buy a home are in Europe</h1>
+  <p class="lede">Years of household income needed to buy a 90&nbsp;m² apartment in 12 countries and 10 US states, 2015–2026. The UAE has more than doubled since 2023. Press play to watch the ranking change, or pick a place to see its history.</p>
+</div></header>
+
+<section class="band" id="explore" style="padding-top:0"><div class="wrap">
+  <div class="controls">
+    <fieldset class="seg" id="metric" aria-label="Measure">
+      <label><input type="radio" name="m" id="m0" value="0" checked><span>Years of income</span></label>
+      <label><input type="radio" name="m" id="m1" value="1"><span>Mortgage share</span></label>
+      <label><input type="radio" name="m" id="m2" value="2"><span>Years of rent</span></label>
+    </fieldset>
+    <fieldset class="seg" id="group" aria-label="Region">
+      <label><input type="radio" name="g" id="gall" value="all" checked><span>All</span></label>
+      <label><input type="radio" name="g" id="ggulf" value="Gulf"><span><i class="sw" style="--c:var(--gulf)"></i>Gulf</span></label>
+      <label><input type="radio" name="g" id="geur" value="Europe"><span><i class="sw" style="--c:var(--europe)"></i>Europe</span></label>
+      <label><input type="radio" name="g" id="gus" value="US state"><span><i class="sw" style="--c:var(--us)"></i>US states</span></label>
+    </fieldset>
+    <div class="time">
+      <button id="play" type="button" aria-label="Play years"><svg viewBox="0 0 12 12" aria-hidden="true"><path id="pico" d="M2 1l9 5-9 5z"/></svg><span id="plab">Play</span></button>
+      <input type="range" id="yr" min="2015" max="2026" step="1" value="2026" aria-label="Year">
+    </div>
+  </div>
+  <p id="mdesc"></p>
+
+  <div class="stage">
+    <div id="bars" role="list" aria-label="Ranking"></div>
+    <aside>
+      <div class="year" id="year" aria-live="polite">2026</div>
+      <div class="pick" id="pick"></div>
+      <p class="hint">Click a bar to see that place's history below.</p>
+    </aside>
+  </div>
+</div></section>
+
+<section class="band" id="history"><div class="wrap">
+  <h2 id="htitle">History</h2>
+  <div class="legend" id="hleg"></div>
+  <svg id="line" role="img" aria-label="Line chart of the selected place over time"></svg>
+  <p id="hnote"></p>
+</div></section>
+
+<section class="band" id="tbl-band"><div class="wrap">
+  <h2 id="ttitle">Every place</h2>
+  <p class="lede" style="font-size:15px">Click a column to sort. The last column compares with 2015, or with the first year the place was listed.</p>
+  <div class="scroll"><table class="stack" id="tbl"></table></div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <h2>How this was made</h2>
+  <p>Data from the <a href="https://www.numbeo.com/property-investment/rankings_by_country.jsp">Numbeo Property Prices Index</a>, 2015–2026, country and city tables. Price-to-income is the price of a 90&nbsp;m² apartment divided by a household's yearly net income (1.5 × the average net salary). Mortgage share is the monthly payment as a share of that income. Years of rent is the price divided by a year's rent, averaged over the city centre and outside it.</p>
+  <ul>
+    <li>Numbeo is crowd-sourced and weighted toward big cities, so it describes urban housing, not whole countries.</li>
+    <li>A place drops out in years when too few people submitted prices. 2024 has only six US cities.</li>
+    <li>Small samples make some years jumpy, such as New York City at 21.6 years in 2016. Read trends over several years.</li>
+    <li>A US state is the plain average of the cities Numbeo lists that year, and the mix of cities changes. Georgia, Illinois and Massachusetts are one city each (Atlanta, Chicago, Boston).</li>
+  </ul>
+</div></footer>
+
+<div id="tip" role="tooltip"></div>
+
+<script src="data.js"></script>
+<script>
+{
+const D = window.HOUSING, Y = D.years, Y0 = Y[0], YN = Y[Y.length - 1];
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const SHORT = { 'United Arab Emirates': 'UAE', 'United Kingdom': 'UK' };
+const short = n => SHORT[n] || n;
+const GROUP = { Gulf: 'Gulf', Europe: 'Europe', 'US state': 'US state' };
+const GVAR = { Gulf: '--gulf', Europe: '--europe', 'US state': '--us' };
+const M = [
+  { name: 'Years of income', unit: ' years', diff: 'years', fmt: v => v.toFixed(1),
+    desc: 'Years of household net income needed to buy a 90 m² apartment. Longer bars are harder to afford.' },
+  { name: 'Mortgage share', unit: '', diff: 'points', fmt: v => Math.round(v) + '%', ref: 30,
+    desc: 'Monthly mortgage payment as a share of household net income. The dashed line is the common 30% rule of thumb.' },
+  { name: 'Years of rent', unit: ' years', diff: 'years', fmt: v => v.toFixed(1),
+    desc: 'Years of rent that add up to the price. Longer bars mean renting is the better deal compared with buying.' },
+];
+const val = (p, y, m) => { const r = p.d[y]; return r ? r[m] : null; };
+const MAX = M.map((_, m) => Math.max(...D.places.flatMap(p => Y.map(y => val(p, y, m) ?? 0))));
+const S = { year: YN, m: 0, g: 'all', sel: 'United Arab Emirates', sort: { c: 2, d: -1 } };
+const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
+const tip = $('tip');
+let first = true, timer = null;
+
+/* ---------- bars ---------- */
+const bars = $('bars');
+bars.innerHTML = D.places.map((p, i) =>
+  `<button class="row" type="button" role="listitem" data-i="${i}" data-g="${esc(p.g)}"><span class="nm">${esc(short(p.n))}</span><span class="tr"><span class="bar"></span><span class="v"></span></span></button>`
+).join('') + '<div class="ref" id="ref"><span>30% rule of thumb</span></div>';
+const rows = [...bars.querySelectorAll('.row')];
+
+function showTip(html, x, y) {
+  tip.innerHTML = html;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(x + 14, innerWidth - w - 8) + 'px';
+  tip.style.top = Math.max(8, y - h - 12) + 'px';
+  tip.style.opacity = 1;
+}
+const hideTip = () => { tip.style.opacity = 0; };
+
+function rowTip(i) {
+  const p = D.places[i], r = p.d[S.year];
+  if (!r) return `<b>${esc(p.n)}</b><div class="t">Not listed in ${S.year}</div>`;
+  return `<b>${esc(M[S.m].fmt(r[S.m]))}</b> <span class="t">${esc(M[S.m].name.toLowerCase())}</span><div>${esc(p.n)}, ${S.year}</div>` +
+    M.map((m, k) => k === S.m ? '' : `<div class="t">${esc(m.name)}: ${esc(m.fmt(r[k]))}</div>`).join('');
+}
+
+rows.forEach(el => {
+  const i = +el.dataset.i;
+  el.addEventListener('click', () => { S.sel = D.places[i].n; update(); });
+  el.addEventListener('pointermove', e => showTip(rowTip(i), e.clientX, e.clientY));
+  el.addEventListener('pointerleave', hideTip);
+  el.addEventListener('focus', () => { const b = el.getBoundingClientRect(); showTip(rowTip(i), b.left + b.width / 2, b.top); });
+  el.addEventListener('blur', hideTip);
+});
+
+function drawBars() {
+  const m = S.m, y = S.year;
+  const vis = D.places.map((p, i) => ({ p, i, v: val(p, y, m) })).filter(o => S.g === 'all' || o.p.g === S.g);
+  vis.sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
+  const rank = new Map(vis.map((o, r) => [o.i, r]));
+  const rh = parseFloat(getComputedStyle(bars).getPropertyValue('--rh')) || 30;
+  rows.forEach((el, i) => {
+    const r = rank.get(i);
+    el.classList.toggle('sel', D.places[i].n === S.sel);
+    if (r == null) { el.classList.add('off'); el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); return; }
+    const v = vis[r].v;
+    el.classList.remove('off'); el.tabIndex = 0; el.removeAttribute('aria-hidden');
+    el.style.transitionDelay = first ? `0s, ${r * 0.03}s, 0s, 0s` : '';
+    el.style.transform = `translateY(${r * rh}px)`;
+    el.style.setProperty('--w', (v == null ? 0 : v / MAX[m] * 100) + '%');
+    el.classList.toggle('na', v == null);
+    el.querySelector('.v').textContent = v == null ? `not listed in ${y}` : M[m].fmt(v);
+    el.setAttribute('aria-label', `${D.places[i].n}: ${v == null ? 'not listed' : M[m].fmt(v) + (m === 1 ? ' of income' : M[m].unit)}`);
+  });
+  bars.style.height = vis.length * rh + 'px';
+  const ref = $('ref');
+  ref.style.opacity = M[m].ref ? 1 : 0;
+  if (M[m].ref) ref.style.setProperty('--f', M[m].ref / MAX[m]);
+}
+
+/* ---------- side panel ---------- */
+function drawPick() {
+  const p = D.places.find(q => q.n === S.sel), m = M[S.m], v = val(p, S.year, S.m);
+  const listed = D.places.map(q => val(q, S.year, S.m)).filter(x => x != null).sort((a, b) => b - a);
+  const fy = Y.find(y => val(p, y, S.m) != null);
+  let html = `<h3>${esc(p.n)}</h3><div class="grp"><i class="sw" style="--c:var(${GVAR[p.g]})"></i>${esc(p.g === 'US state' ? 'US state' : p.g)}</div>`;
+  if (v == null) {
+    html += `<p class="big">–</p><p class="lab">Not listed in ${S.year}</p>`;
+  } else {
+    html += `<p class="big">${esc(m.fmt(v))}</p><p class="lab">${esc(m.name.toLowerCase())} in ${S.year}</p>`;
+    html += `<p>${ord(listed.indexOf(v) + 1)} highest of ${listed.length} places listed that year.</p>`;
+    if (fy < S.year) {
+      const d = +(v - val(p, fy, S.m)).toFixed(S.m === 1 ? 0 : 1);
+      html += `<p>${d === 0 ? 'The same as' : (d > 0 ? 'Up ' : 'Down ') + Math.abs(d) + ' ' + m.diff + ' since'} ${fy}.</p>`;
+    }
+  }
+  if (p.g === 'US state') {
+    const cs = D.cities.filter(c => c.s === p.n && c.d[S.year]).sort((a, b) => b.d[S.year][S.m] - a.d[S.year][S.m]);
+    if (cs.length) html += `<p class="cities">Average of ${cs.map(c => `${esc(c.n)} (${esc(m.fmt(c.d[S.year][S.m]))})`).join(', ')}.</p>`;
+  }
+  $('pick').innerHTML = html;
+}
+
+/* ---------- history line chart ---------- */
+const svg = $('line');
+const NS = 'http://www.w3.org/2000/svg';
+function niceMax(v) { const s = [1, 2, 2.5, 4, 5, 6, 8, 10]; const e = 10 ** Math.floor(Math.log10(v)); for (const k of s) if (k * e >= v) return k * e; return 10 * e; }
+
+function drawLine() {
+  const p = D.places.find(q => q.n === S.sel), m = M[S.m], us = p.g === 'US state';
+  const peers = us ? D.cities.filter(c => c.s === p.n) : D.places.filter(q => q.g === p.g && q !== p);
+  const series = [...peers.map(q => ({ n: short(q.n), d: q.d })), { n: short(p.n), d: p.d, main: true }];
+  const col = `var(${GVAR[p.g]})`;
+  $('htitle').textContent = `${p.n}, ${m.name.toLowerCase()} since ${Y0}`;
+  $('hleg').innerHTML = `<span><i class="key" style="--c:${col}"></i>${esc(us ? p.n + ' (average of its cities)' : p.n)}</span>` +
+    `<span><i class="key" style="--c:var(--peer)"></i>${us ? 'Its cities, one line each' : 'Other ' + esc(p.g) + ' countries'}</span>`;
+  $('hnote').textContent = (us ? 'The cities behind a state change from year to year, so the city lines are the fairer guide to its trend. ' : '') +
+    'Gaps are years the place was not listed. Click the chart to jump to a year.';
+
+  const W = svg.clientWidth || 600, H = Math.round(Math.min(360, Math.max(240, W * 0.42)));
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
+  const all = series.flatMap(s => Y.map(y => val(s, y, S.m)).filter(v => v != null));
+  const top = niceMax(Math.max(...all, m.ref || 0) * 1.05);
+  const P = { l: 40, r: W < 500 ? 64 : 96, t: 14, b: 28 };
+  const x = y => P.l + (y - Y0) / (YN - Y0) * (W - P.l - P.r);
+  const yv = v => H - P.b - v / top * (H - P.t - P.b);
+  let g = '';
+  for (let k = 0; k <= 4; k++) {
+    const v = top * k / 4, yy = yv(v);
+    g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="${k ? 'var(--grid)' : 'var(--axis)'}"/>`;
+    g += `<text x="${P.l - 8}" y="${yy + 4}" text-anchor="end">${S.m === 1 ? Math.round(v) + '%' : +v.toFixed(1)}</text>`;
+  }
+  const step = W < 520 ? 3 : 1;
+  Y.forEach((y, k) => { if (k % step === 0 || y === YN) g += `<text x="${x(y)}" y="${H - 8}" text-anchor="middle">${y}</text>`; });
+  if (m.ref) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yv(m.ref)}" y2="${yv(m.ref)}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W - P.r + 6}" y="${yv(m.ref) + 4}">30% rule</text>`;
+  g += `<line x1="${x(S.year)}" x2="${x(S.year)}" y1="${P.t}" y2="${H - P.b}" stroke="var(--axis)"/>`;
+  series.forEach(s => {
+    let d = '', pen = false;
+    Y.forEach(y => { const v = val(s, y, S.m); if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(y).toFixed(1) + ' ' + yv(v).toFixed(1); pen = true; });
+    // single isolated points get a dot so they still show
+    const lone = Y.filter((y, k) => val(s, y, S.m) != null && val(s, Y[k - 1], S.m) == null && val(s, Y[k + 1], S.m) == null);
+    const c = s.main ? col : 'var(--peer)';
+    g += `<path d="${d}" fill="none" stroke="${c}" stroke-width="${s.main ? 2.5 : 1.5}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    lone.forEach(y => { g += `<circle cx="${x(y)}" cy="${yv(val(s, y, S.m))}" r="${s.main ? 4 : 2.5}" fill="${c}"/>`; });
+  });
+  const mv = val(p, S.year, S.m);
+  if (mv != null) g += `<circle cx="${x(S.year)}" cy="${yv(mv)}" r="5" fill="${col}" stroke="var(--bg)" stroke-width="2"/>`;
+  const ly = [...Y].reverse().find(y => val(p, y, S.m) != null);
+  if (ly) g += `<text class="endl" x="${x(ly) + 10}" y="${yv(val(p, ly, S.m)) + 4}">${esc(short(p.n))} ${esc(m.fmt(val(p, ly, S.m)))}</text>`;
+  g += `<line id="xh" y1="${P.t}" y2="${H - P.b}" stroke="var(--ink2)" opacity="0"/><rect id="hit" x="${P.l - 10}" y="0" width="${W - P.l - P.r + 20}" height="${H}" fill="transparent" style="cursor:pointer"/>`;
+  svg.innerHTML = g;
+
+  const near = e => { const b = svg.getBoundingClientRect(); const t = (e.clientX - b.left - P.l) / (W - P.l - P.r); return Math.max(Y0, Math.min(YN, Math.round(Y0 + t * (YN - Y0)))); };
+  const hit = $('hit'), xh = $('xh');
+  hit.addEventListener('pointermove', e => {
+    const y = near(e);
+    xh.setAttribute('x1', x(y)); xh.setAttribute('x2', x(y)); xh.setAttribute('opacity', 1);
+    const list = series.map(s => ({ s, v: val(s, y, S.m) })).filter(o => o.v != null).sort((a, b) => b.v - a.v);
+    showTip(`<div class="t">${y}</div>` + (list.length ? list.map(o =>
+      `<div class="r"><i class="key" style="--c:${o.s.main ? col : 'var(--peer)'}"></i>${o.s.main ? '<b>' : ''}${esc(m.fmt(o.v))}${o.s.main ? '</b>' : ''} <span class="t">${esc(o.s.n)}</span></div>`).join('') : '<div class="t">Not listed</div>'), e.clientX, e.clientY);
+  });
+  hit.addEventListener('pointerleave', () => { xh.setAttribute('opacity', 0); hideTip(); });
+  hit.addEventListener('click', e => { stop(); S.year = near(e); update(); });
+}
+const ro = new ResizeObserver(() => drawLine());
+ro.observe(svg);
+
+/* ---------- table ---------- */
+const COLS = [
+  { h: 'Place', get: p => p.n, txt: true },
+  { h: 'Region', get: p => p.g, txt: true },
+  { h: 'Years of income', get: p => val(p, S.year, 0), fmt: M[0].fmt },
+  { h: 'Mortgage share', get: p => val(p, S.year, 1), fmt: M[1].fmt },
+  { h: 'Years of rent', get: p => val(p, S.year, 2), fmt: M[2].fmt },
+  { h: 'Change in years of income', get: p => { const v = val(p, S.year, 0), fy = Y.find(y => val(p, y, 0) != null); return v == null || fy >= S.year ? null : +(v - val(p, fy, 0)).toFixed(1); }, fmt: v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) },
+];
+function drawTable() {
+  $('ttitle').textContent = `Every place in ${S.year}`;
+  const list = D.places.filter(p => S.g === 'all' || p.g === S.g);
+  const c = COLS[S.sort.c];
+  list.sort((a, b) => {
+    const A = c.get(a), B = c.get(b);
+    if (A == null) return 1; if (B == null) return -1;
+    return (c.txt ? String(A).localeCompare(B) : A - B) * S.sort.d;
+  });
+  $('tbl').innerHTML = `<thead><tr>${COLS.map((k, i) => `<th scope="col"${i === S.sort.c ? ` aria-sort="${S.sort.d > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" data-c="${i}">${esc(k.h)}${i === S.sort.c ? (S.sort.d > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('')}</tr></thead><tbody>` +
+    list.map(p => `<tr>${COLS.map((k, i) => {
+      const v = k.get(p);
+      if (i === 0) return `<td>${esc(p.n)}</td>`;
+      if (i === 1) return `<td><i class="sw" style="--c:var(${GVAR[p.g]})"></i>${esc(p.g)}</td>`;
+      return v == null ? '<td class="na">–</td>' : `<td>${esc(k.fmt(v))}</td>`;
+    }).join('')}</tr>`).join('') + '</tbody>';
+}
+$('tbl').addEventListener('click', e => {
+  const b = e.target.closest('button[data-c]'); if (!b) return;
+  const c = +b.dataset.c;
+  S.sort = { c, d: S.sort.c === c ? -S.sort.d : (COLS[c].txt ? 1 : -1) };
+  drawTable();
+});
+
+/* ---------- controls ---------- */
+function update() {
+  drawBars(); drawPick(); drawLine(); drawTable();
+  $('year').textContent = S.year;
+  $('yr').value = S.year;
+  $('mdesc').textContent = M[S.m].desc;
+}
+document.querySelectorAll('input[name=m]').forEach(r => r.addEventListener('change', () => { S.m = +r.value; update(); }));
+document.querySelectorAll('input[name=g]').forEach(r => r.addEventListener('change', () => {
+  S.g = r.value;
+  if (S.g !== 'all' && D.places.find(p => p.n === S.sel).g !== S.g) {
+    const top = D.places.filter(p => p.g === S.g).sort((a, b) => (val(b, S.year, S.m) ?? -1) - (val(a, S.year, S.m) ?? -1))[0];
+    S.sel = top.n;
+  }
+  update();
+}));
+$('yr').addEventListener('input', e => { stop(); S.year = +e.target.value; update(); });
+
+function stop() {
+  if (!timer) return;
+  clearInterval(timer); timer = null;
+  $('plab').textContent = 'Play'; $('pico').setAttribute('d', 'M2 1l9 5-9 5z'); $('play').setAttribute('aria-label', 'Play years');
+}
+$('play').addEventListener('click', () => {
+  if (timer) return stop();
+  if (S.year === YN) { S.year = Y0; update(); }
+  $('plab').textContent = 'Pause'; $('pico').setAttribute('d', 'M2 1h3v10H2zM7 1h3v10H7z'); $('play').setAttribute('aria-label', 'Pause');
+  timer = setInterval(() => { if (S.year >= YN) return stop(); S.year++; update(); }, 1100);
+});
+
+addEventListener('scroll', hideTip, { passive: true });
+// a timer, not requestAnimationFrame: rAF never fires in a background tab, which would leave the bars unplaced
+setTimeout(() => { update(); setTimeout(() => { first = false; rows.forEach(r => r.style.transitionDelay = ''); }, 1500); }, 60);
+}
+</script>
+</body>
+</html>
