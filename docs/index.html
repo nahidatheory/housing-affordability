@@ -74,6 +74,8 @@ header.band { padding-bottom: 12px; }
 .bar { height: 18px; width: var(--w); background: var(--c); border-radius: 0 4px 4px 0; }
 .v { position: absolute; left: calc(var(--w) + 8px); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .na .v { color: var(--ink2); font-style: italic; }
+.carry .bar { opacity: .35; }
+.carry .v { color: var(--ink2); }
 .ref { position: absolute; top: -22px; bottom: 0; width: 0; border-left: 1.5px dashed var(--ink2); left: calc(var(--lw) + 8px + (100% - var(--lw) - 8px - var(--vr)) * var(--f, 0)); pointer-events: none; opacity: 0; transition: left .75s, opacity .3s; }
 .ref span { position: absolute; top: 0; left: 6px; font-size: 13px; color: var(--ink2); white-space: nowrap; }
 
@@ -148,7 +150,7 @@ footer ul { padding-left: 18px; max-width: 72ch; margin: 0 0 12px; }
 <body>
 
 <header class="band"><div class="wrap">
-  <h1>Six of the seven hardest places to buy a home are in Europe</h1>
+  <h1>New York City is the hardest place here to buy a home. Europe comes next.</h1>
   <p class="lede">Years of household income needed to buy a 90&nbsp;m² apartment in 12 countries and 10 US states, 2015–2026. The UAE has more than doubled since 2023. Press play to watch the ranking change, or pick a place to see its history.</p>
 </div></header>
 
@@ -202,7 +204,8 @@ footer ul { padding-left: 18px; max-width: 72ch; margin: 0 0 12px; }
     <li>Numbeo is crowd-sourced and weighted toward big cities, so it describes urban housing, not whole countries.</li>
     <li>A place drops out in years when too few people submitted prices. 2024 has only six US cities.</li>
     <li>Small samples make some years jumpy, such as New York City at 21.6 years in 2016. Read trends over several years.</li>
-    <li>A US state is the plain average of the cities Numbeo lists that year, and the mix of cities changes. Georgia, Illinois and Massachusetts are one city each (Atlanta, Chicago, Boston).</li>
+    <li>A US state is the average of its main cities: those Numbeo lists in at least 10 of the 12 years, counted only in years when all of them are listed. Six states have one such city, so New York means New York City, Ohio means Columbus, Washington means Seattle, and Georgia, Illinois and Massachusetts mean Atlanta, Chicago and Boston.</li>
+    <li>A faded bar is a place that was not listed that year. It shows the place's most recent earlier value, with that year in brackets. Dashed lines in the history chart bridge the same gaps.</li>
   </ul>
 </div></footer>
 
@@ -227,6 +230,9 @@ const M = [
     desc: 'Years of rent that add up to the price. Longer bars mean renting is the better deal compared with buying.' },
 ];
 const val = (p, y, m) => { const r = p.d[y]; return r ? r[m] : null; };
+// value to draw for a year: the year's own, or else the most recent earlier one (from = that year)
+const shown = (p, y, m) => { for (let k = y; k >= Y0; k--) { const v = val(p, k, m); if (v != null) return { v, from: k }; } return { v: null, from: null }; };
+const based = p => p.core ? (p.core.length > 1 ? 'the average of ' + p.core.join(', ') : p.core[0] === 'New York' ? 'New York City' : p.core[0]) : '';
 const MAX = M.map((_, m) => Math.max(...D.places.flatMap(p => Y.map(y => val(p, y, m) ?? 0))));
 const S = { year: YN, m: 0, g: 'all', sel: 'United Arab Emirates', sort: { c: 2, d: -1 } };
 const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
@@ -251,7 +257,7 @@ const hideTip = () => { tip.style.opacity = 0; };
 
 function rowTip(i) {
   const p = D.places[i], r = p.d[S.year];
-  if (!r) return `<b>${esc(p.n)}</b><div class="t">Not listed in ${S.year}</div>`;
+  if (!r) { const s = shown(p, S.year, S.m); return `<b>${esc(p.n)}</b><div class="t">Not listed in ${S.year}.${s.v == null ? '' : ` Showing its ${s.from} value, ${esc(M[S.m].fmt(s.v))}.`}</div>`; }
   return `<b>${esc(M[S.m].fmt(r[S.m]))}</b> <span class="t">${esc(M[S.m].name.toLowerCase())}</span><div>${esc(p.n)}, ${S.year}</div>` +
     M.map((m, k) => k === S.m ? '' : `<div class="t">${esc(m.name)}: ${esc(m.fmt(r[k]))}</div>`).join('');
 }
@@ -267,7 +273,7 @@ rows.forEach(el => {
 
 function drawBars() {
   const m = S.m, y = S.year;
-  const vis = D.places.map((p, i) => ({ p, i, v: val(p, y, m) })).filter(o => S.g === 'all' || o.p.g === S.g);
+  const vis = D.places.map((p, i) => ({ p, i, ...shown(p, y, m) })).filter(o => S.g === 'all' || o.p.g === S.g);
   vis.sort((a, b) => (b.v ?? -1) - (a.v ?? -1));
   const rank = new Map(vis.map((o, r) => [o.i, r]));
   const rh = parseFloat(getComputedStyle(bars).getPropertyValue('--rh')) || 30;
@@ -275,14 +281,15 @@ function drawBars() {
     const r = rank.get(i);
     el.classList.toggle('sel', D.places[i].n === S.sel);
     if (r == null) { el.classList.add('off'); el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); return; }
-    const v = vis[r].v;
+    const { v, from } = vis[r], carried = v != null && from !== y;
     el.classList.remove('off'); el.tabIndex = 0; el.removeAttribute('aria-hidden');
     el.style.transitionDelay = first ? `0s, ${r * 0.03}s, 0s, 0s` : '';
     el.style.transform = `translateY(${r * rh}px)`;
     el.style.setProperty('--w', (v == null ? 0 : v / MAX[m] * 100) + '%');
     el.classList.toggle('na', v == null);
-    el.querySelector('.v').textContent = v == null ? `not listed in ${y}` : M[m].fmt(v);
-    el.setAttribute('aria-label', `${D.places[i].n}: ${v == null ? 'not listed' : M[m].fmt(v) + (m === 1 ? ' of income' : M[m].unit)}`);
+    el.classList.toggle('carry', carried);
+    el.querySelector('.v').textContent = v == null ? `not listed in ${y}` : M[m].fmt(v) + (carried ? ` (${from})` : '');
+    el.setAttribute('aria-label', `${D.places[i].n}: ${v == null ? 'not listed' : M[m].fmt(v) + (m === 1 ? ' of income' : M[m].unit) + (carried ? `, ${from} value, not listed in ${y}` : '')}`);
   });
   bars.style.height = vis.length * rh + 'px';
   const ref = $('ref');
@@ -297,18 +304,22 @@ function drawPick() {
   const fy = Y.find(y => val(p, y, S.m) != null);
   let html = `<h3>${esc(p.n)}</h3><div class="grp"><i class="sw" style="--c:var(${GVAR[p.g]})"></i>${esc(p.g === 'US state' ? 'US state' : p.g)}</div>`;
   if (v == null) {
-    html += `<p class="big">–</p><p class="lab">Not listed in ${S.year}</p>`;
+    const s = shown(p, S.year, S.m);
+    html += `<p class="big">–</p><p class="lab">Not listed in ${S.year}</p>` + (s.v == null ? '' : `<p>Last listed in ${s.from}: ${esc(m.fmt(s.v))}.</p>`);
   } else {
     html += `<p class="big">${esc(m.fmt(v))}</p><p class="lab">${esc(m.name.toLowerCase())} in ${S.year}</p>`;
-    html += `<p>${ord(listed.indexOf(v) + 1)} highest of ${listed.length} places listed that year.</p>`;
+    const rk = listed.indexOf(v) + 1;
+    html += `<p>${rk === 1 ? 'Highest' : ord(rk) + ' highest'} of ${listed.length} places listed that year.</p>`;
     if (fy < S.year) {
       const d = +(v - val(p, fy, S.m)).toFixed(S.m === 1 ? 0 : 1);
       html += `<p>${d === 0 ? 'The same as' : (d > 0 ? 'Up ' : 'Down ') + Math.abs(d) + ' ' + m.diff + ' since'} ${fy}.</p>`;
     }
   }
-  if (p.g === 'US state') {
+  if (p.core) {
     const cs = D.cities.filter(c => c.s === p.n && c.d[S.year]).sort((a, b) => b.d[S.year][S.m] - a.d[S.year][S.m]);
-    if (cs.length) html += `<p class="cities">Average of ${cs.map(c => `${esc(c.n)} (${esc(m.fmt(c.d[S.year][S.m]))})`).join(', ')}.</p>`;
+    html += p.core.length > 1 && v != null
+      ? `<p class="cities">Average of ${cs.map(c => `${esc(c.n)} (${esc(m.fmt(c.d[S.year][S.m]))})`).join(', ')}.</p>`
+      : `<p class="cities">Based on ${esc(based(p))}${p.core.length > 1 ? ', counted only when all are listed' : ', the only city listed in most years'}.</p>`;
   }
   $('pick').innerHTML = html;
 }
@@ -316,29 +327,32 @@ function drawPick() {
 /* ---------- history line chart ---------- */
 const svg = $('line');
 const NS = 'http://www.w3.org/2000/svg';
-function niceMax(v) { const s = [1, 2, 2.5, 4, 5, 6, 8, 10]; const e = 10 ** Math.floor(Math.log10(v)); for (const k of s) if (k * e >= v) return k * e; return 10 * e; }
+// round tick step (1, 2, 2.5 or 5 × 10^n) giving about four gridlines above zero
+function niceStep(v) { const e = 10 ** Math.floor(Math.log10(v)); for (const k of [1, 2, 2.5, 5, 10]) if (k * e >= v) return k * e; }
 
 function drawLine() {
   const p = D.places.find(q => q.n === S.sel), m = M[S.m], us = p.g === 'US state';
-  const peers = us ? D.cities.filter(c => c.s === p.n) : D.places.filter(q => q.g === p.g && q !== p);
+  const peers = us ? (p.core.length > 1 ? D.cities.filter(c => c.s === p.n) : []) : D.places.filter(q => q.g === p.g && q !== p);
   const series = [...peers.map(q => ({ n: short(q.n), d: q.d })), { n: short(p.n), d: p.d, main: true }];
   const col = `var(${GVAR[p.g]})`;
   $('htitle').textContent = `${p.n}, ${m.name.toLowerCase()} since ${Y0}`;
-  $('hleg').innerHTML = `<span><i class="key" style="--c:${col}"></i>${esc(us ? p.n + ' (average of its cities)' : p.n)}</span>` +
-    `<span><i class="key" style="--c:var(--peer)"></i>${us ? 'Its cities, one line each' : 'Other ' + esc(p.g) + ' countries'}</span>`;
-  $('hnote').textContent = (us ? 'The cities behind a state change from year to year, so the city lines are the fairer guide to its trend. ' : '') +
-    'Gaps are years the place was not listed. Click the chart to jump to a year.';
+  $('hleg').innerHTML = `<span><i class="key" style="--c:${col}"></i>${esc(us ? `${p.n} (${based(p)})` : p.n)}</span>` +
+    (peers.length ? `<span><i class="key" style="--c:var(--peer)"></i>${us ? 'Each of those cities' : 'Other ' + esc(p.g) + ' countries'}</span>` : '') +
+    (series.some(s => { const ys = Y.filter(y => val(s, y, S.m) != null); return ys.some((y, k) => k && y - ys[k - 1] > 1); })
+      ? `<span><i class="key" style="--c:var(--ink2);border-top-style:dashed"></i>Years not listed</span>` : '');
+  $('hnote').textContent = 'Dashed lines join the years either side of a gap, where the place was not listed. Click the chart to jump to a year.';
 
   const W = svg.clientWidth || 600, H = Math.round(Math.min(360, Math.max(240, W * 0.42)));
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.height = H + 'px';
   const all = series.flatMap(s => Y.map(y => val(s, y, S.m)).filter(v => v != null));
-  const top = niceMax(Math.max(...all, m.ref || 0) * 1.05);
-  const P = { l: 40, r: W < 500 ? 64 : 96, t: 14, b: 28 };
+  const hi = Math.max(...all, m.ref || 0) * 1.05, stepV = niceStep(hi / 4), top = Math.ceil(hi / stepV) * stepV;
+  const endTxt = (() => { const ly = [...Y].reverse().find(y => val(p, y, S.m) != null); return ly ? `${short(p.n)} ${m.fmt(val(p, ly, S.m))}` : ''; })();
+  const P = { l: 40, r: Math.max(m.ref ? 64 : 24, endTxt.length * 7.2 + 18), t: 14, b: 28 };
   const x = y => P.l + (y - Y0) / (YN - Y0) * (W - P.l - P.r);
   const yv = v => H - P.b - v / top * (H - P.t - P.b);
   let g = '';
-  for (let k = 0; k <= 4; k++) {
-    const v = top * k / 4, yy = yv(v);
+  for (let k = 0; k * stepV <= top + 1e-9; k++) {
+    const v = k * stepV, yy = yv(v);
     g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yy}" y2="${yy}" stroke="${k ? 'var(--grid)' : 'var(--axis)'}"/>`;
     g += `<text x="${P.l - 8}" y="${yy + 4}" text-anchor="end">${S.m === 1 ? Math.round(v) + '%' : +v.toFixed(1)}</text>`;
   }
@@ -347,13 +361,20 @@ function drawLine() {
   if (m.ref) g += `<line x1="${P.l}" x2="${W - P.r}" y1="${yv(m.ref)}" y2="${yv(m.ref)}" stroke="var(--ink2)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W - P.r + 6}" y="${yv(m.ref) + 4}">30% rule</text>`;
   g += `<line x1="${x(S.year)}" x2="${x(S.year)}" y1="${P.t}" y2="${H - P.b}" stroke="var(--axis)"/>`;
   series.forEach(s => {
-    let d = '', pen = false;
-    Y.forEach(y => { const v = val(s, y, S.m); if (v == null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(y).toFixed(1) + ' ' + yv(v).toFixed(1); pen = true; });
-    // single isolated points get a dot so they still show
-    const lone = Y.filter((y, k) => val(s, y, S.m) != null && val(s, Y[k - 1], S.m) == null && val(s, Y[k + 1], S.m) == null);
-    const c = s.main ? col : 'var(--peer)';
-    g += `<path d="${d}" fill="none" stroke="${c}" stroke-width="${s.main ? 2.5 : 1.5}" stroke-linejoin="round" stroke-linecap="round"/>`;
-    lone.forEach(y => { g += `<circle cx="${x(y)}" cy="${yv(val(s, y, S.m))}" r="${s.main ? 4 : 2.5}" fill="${c}"/>`; });
+    // solid between listed years next to each other, dashed across years the place was not listed
+    const pts = Y.filter(y => val(s, y, S.m) != null).map(y => [y, x(y).toFixed(1), yv(val(s, y, S.m)).toFixed(1)]);
+    let solid = '', dash = '';
+    pts.forEach((q, k) => {
+      const prev = pts[k - 1];
+      if (!prev) { solid += `M${q[1]} ${q[2]}`; return; }
+      if (q[0] - prev[0] === 1) solid += `L${q[1]} ${q[2]}`;
+      else { dash += `M${prev[1]} ${prev[2]}L${q[1]} ${q[2]}`; solid += `M${q[1]} ${q[2]}`; }
+    });
+    const c = s.main ? col : 'var(--peer)', w = s.main ? 2.5 : 1.5;
+    if (dash) g += `<path d="${dash}" fill="none" stroke="${c}" stroke-width="${w * 0.7}" stroke-dasharray="4 4"/>`;
+    g += `<path d="${solid}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    // a year with no listed neighbour on either side gets a dot so it still reads as a data point
+    pts.forEach(q => { if (val(s, q[0] - 1, S.m) == null && val(s, q[0] + 1, S.m) == null) g += `<circle cx="${q[1]}" cy="${q[2]}" r="${s.main ? 4 : 2.5}" fill="${c}"/>`; });
   });
   const mv = val(p, S.year, S.m);
   if (mv != null) g += `<circle cx="${x(S.year)}" cy="${yv(mv)}" r="5" fill="${col}" stroke="var(--bg)" stroke-width="2"/>`;

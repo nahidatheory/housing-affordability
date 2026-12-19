@@ -67,15 +67,41 @@ def main():
         time.sleep(1)  # be polite to Numbeo
     pd.concat(countries).to_csv("data/countries.csv", index=False)
     pd.concat(cities).to_csv("data/us_cities.csv", index=False)
-    write_app_data()
+    write_derived_data()
 
 
-def write_app_data():
-    """Write docs/data.js for the web app: [price-to-income, mortgage %, price-to-rent] per place per year."""
+METRICS = ["price_to_income", "mortgage_pct_income", "price_to_rent_centre", "price_to_rent_outside"]
+
+
+def core_cities(cities):
+    """A state's core cities: those Numbeo lists in at least 10 of the 12 years."""
+    listed = cities.groupby(["state", "city"]).year.nunique()
+    return listed[listed >= cities.year.nunique() - 2].reset_index()[["state", "city"]]
+
+
+def state_averages(cities):
+    """Average each state's core cities, only in years when all of them are listed.
+
+    Averaging whatever cities happen to be listed makes a state jump when Numbeo adds or
+    drops a small city (California is 20 cities in 2022 and 2 in 2024), and New York City
+    sometimes appears again as Brooklyn or Queens. A fixed set of cities avoids both.
+    """
+    core = core_cities(cities)
+    c = cities.merge(core, on=["state", "city"])
+    g = c.groupby(["state", "year"])
+    states = g[METRICS].mean().round(1)
+    states["cities"] = g.city.apply(lambda s: ", ".join(sorted(s)))
+    complete = g.size().values == core.groupby("state").size().loc[states.index.get_level_values("state")].values
+    return states[complete].reset_index()
+
+
+def write_derived_data():
+    """Write data/us_states.csv and docs/data.js (the web app's data) from the two downloaded tables."""
     countries = pd.read_csv("data/countries.csv")
     cities = pd.read_csv("data/us_cities.csv")
-    metrics = ["price_to_income", "mortgage_pct_income", "price_to_rent_centre", "price_to_rent_outside"]
-    states = cities.groupby(["state", "year"])[metrics].mean().reset_index().rename(columns={"state": "place"})
+    state_averages(cities).to_csv("data/us_states.csv", index=False)
+    states = pd.read_csv("data/us_states.csv").rename(columns={"state": "place"})
+    cities = cities.merge(core_cities(cities), on=["state", "city"])
 
     def series(df, key):
         out = {}
@@ -88,7 +114,9 @@ def write_app_data():
     gulf = COUNTRIES[:6]
     places = [{"n": n, "g": "Gulf" if n in gulf else "Europe", "d": d}
               for n, d in series(countries, "place").items()]
-    places += [{"n": n, "g": "US state", "d": d} for n, d in series(states, "place").items()]
+    core = cities.groupby("state").city.unique()
+    places += [{"n": n, "g": "US state", "core": sorted(core[n]), "d": d}
+               for n, d in series(states, "place").items()]
     city_state = dict(zip(cities.city + cities.state, cities.state))
     cities["key"] = cities.city + cities.state
     city_list = [{"n": k[: -len(city_state[k])], "s": city_state[k], "d": d}
