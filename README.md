@@ -1,46 +1,56 @@
-# Housing affordability: Gulf vs Europe vs US states (2025)
+# Housing affordability: Gulf vs Europe vs US states (2015–2026)
 
-How many years of income does it take to buy a home, and how much of a paycheck does the mortgage eat?
-This project compares **10 places**: the UAE, Saudi Arabia, the UK, Germany, France, and the US states of California, New York, Texas, Florida and Ohio.
+How many years of income does it take to buy a home, how much of a paycheck does the mortgage eat, and how has that changed since 2015?
+This project compares **22 places**: six Gulf countries (UAE, Saudi Arabia, Qatar, Kuwait, Bahrain, Oman), six European countries (UK, Germany, France, Spain, Italy, Netherlands) and ten US states (California, New York, Texas, Florida, Ohio, Illinois, Washington, Massachusetts, Georgia, Arizona).
+
+**Try the interactive app:** open `docs/index.html` in a browser, or turn on GitHub Pages (Settings → Pages → branch `main`, folder `/docs`). Press play to watch the ranking change from 2015 to 2026, switch between years of income, mortgage share and years of rent, and click a place to see its history.
 
 ![Price-to-income ratio](charts/price_to_income.png)
 
-## Findings
+## Findings (2026)
 
-1. **Europe is the least affordable group.** France needs 10.3 years of household income to buy a home, Germany 8.9 and the UK 8.8. A mortgage takes 65–74% of household income.
-2. **The Gulf splits in two.** The UAE (7.0 years) sits closer to Europe. Saudi Arabia (3.1 years) is one of the cheapest places here, with a mortgage of only 24% of income.
-3. **US states range widely.** New York (8.7) is as hard as the UK, but only because of New York City (14.2); Buffalo is 3.2. Texas (3.2) and Ohio (2.8) are the most affordable US states here.
-4. **Renting vs buying.** In Europe a home costs 21–32 years of rent, so renting is relatively cheap. In Texas and Ohio it's under 10 years, so buying pays off faster.
+1. **Europe is still the least affordable group, but the gap has narrowed.** All six European countries need 7.5–8.6 years of income, and a mortgage takes 54–66% of household income. France peaked at 13.5 years in 2021 and is now 8.6.
+2. **The UAE is the big mover.** It went from 3.0 years in 2023 to 7.4 in 2026, now the least affordable Gulf country and level with the Netherlands. Saudi Arabia sat near 2.8 for a decade and has risen to 4.3. Oman (3.8) is now the cheapest Gulf country here.
+3. **US states range widely.** New York (8.4) is as hard as France, but only because of New York City (13.5); Buffalo is 3.3. Massachusetts (Boston, 7.4) and California (7.0) come next. Illinois (Chicago, 2.9), Ohio (3.0) and Georgia (Atlanta, 3.1) are the most affordable of all 22 places.
+4. **Since 2015**, Germany and the Netherlands (+1.3 years each), the UAE and Saudi Arabia (+1.2) got harder; Italy got easier (−3.4).
+5. **Renting vs buying.** In Europe a home costs 18–28 years of rent, so renting is relatively cheap. In most US states it is under 12 years, so buying pays off faster.
 
+![Price-to-income over time, countries](charts/trend_countries.png)
+![Price-to-income over time, US cities](charts/trend_us_cities.png)
 ![Mortgage as share of income](charts/mortgage_share.png)
 ![Price-to-rent ratio](charts/price_to_rent.png)
 
 ## Data and method
 
-- **Source:** [Numbeo Property Prices Index 2025](https://www.numbeo.com/property-investment/rankings_by_country.jsp?title=2025), country and [city](https://www.numbeo.com/property-investment/rankings.jsp?title=2025) tables.
+- **Source:** Numbeo Property Prices Index, 2015–2026, [country](https://www.numbeo.com/property-investment/rankings_by_country.jsp) and [city](https://www.numbeo.com/property-investment/rankings.jsp) tables (one page per year).
 - **Price-to-income:** price of a 90 m² apartment ÷ yearly household net income (1.5 × average net salary).
-- **US states:** Numbeo reports cities, so each state is the simple average of its listed cities (2–6 per state).
+- **US states:** Numbeo reports cities, so each state is the simple average of its listed cities that year.
+- **Trends:** shown for countries and for the 20 US cities listed in at least 10 of the 12 years. State trends are left out because the set of cities behind each state changes from year to year.
 
 ## Limits
 
 - Numbeo is crowd-sourced and weighted toward big cities, so it describes urban housing rather than whole countries.
-- State figures are unweighted city averages.
-- One year only, so it shows levels, not trends.
+- Small samples make some years jumpy (New York City 21.6 in 2016, Kuwait 11.8 in 2017). Read trends over several years, not one-year moves.
+- A place is missing in years when too few people submitted prices; 2024 has only 6 US cities.
+- State figures are unweighted city averages (1 to 6 cities per state in 2026). Georgia, Illinois and Massachusetts are a single city each.
 
 ## Run it
 
 ```bash
 pip install -r requirements.txt
-python fetch_data.py        # refresh data/ from Numbeo
+python fetch_data.py        # refresh data/ from Numbeo (12 pages each for countries and cities)
 jupyter notebook analysis.ipynb
+open docs/index.html        # the interactive app
 ```
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `fetch_data.py` | Downloads the Numbeo tables and saves the 10 places to `data/` |
-| `data/countries.csv` | The 5 countries |
-| `data/us_cities.csv` | The 18 US cities used for the 5 states |
-| `analysis.ipynb` | State averages, charts and findings |
+| `fetch_data.py` | Downloads the Numbeo tables for 2015–2026, saves the 22 places to `data/` and writes `docs/data.js` for the app |
+| `docs/index.html` | The interactive app: one page, no build step |
+| `docs/data.js` | The app's data, generated from `data/*.csv` |
+| `data/countries.csv` | The 12 countries, one row per country per year |
+| `data/us_cities.csv` | US cities in the 10 states, one row per city per year |
+| `analysis.ipynb` | State averages, charts, trends and findings; saves the charts to `charts/` |
 | `charts/` | Chart images used in this README |
